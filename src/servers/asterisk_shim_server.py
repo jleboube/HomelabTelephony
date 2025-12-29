@@ -1,15 +1,17 @@
 """
 src/servers/asterisk_shim_server.py
 
-FastAPI server for the Asterisk shim backend. Bridges Asterisk ExternalMedia (RTP μ-law) 
-to a single WebSocket connected to ECS at /voice/voice. The shim forwards audio frames 
-and simple call events between Asterisk and ECS. ECS owns the AI voice agent session and recordings.
+FastAPI server for the Asterisk shim backend. Intended to be run on the same machine as Asterisk server.
+
+Bridges Asterisk ExternalMedia (RTP μ-law) to a single WebSocket connected to ECS at /voice/voice (internal ALB).
+The shim forwards audio frames and simple call events between Asterisk and ECS.
+ECS owns the AI voice agent session and recordings.
 
 Topology:
-Asterisk PSTN channel ↔ ARI mixing bridge ↔ ExternalMedia channel
-ExternalMedia UDP/RTP ↔ shim (this process)
-shim ↔ WSS to ECS /voice/voice (internal ALB)
-ECS ↔ AI voice agent server
+- Asterisk PSTN channel ↔ ARI mixing bridge ↔ ExternalMedia channel
+- ExternalMedia UDP/RTP ↔ shim (this process)
+- Shim ↔ WSS to ECS /voice/voice (internal ALB)
+- ECS ↔ AI voice agent server
 """
 
 import asyncio
@@ -37,7 +39,7 @@ logger = get_logger(name=__name__)
 
 # CORS ____________________________________________________________________________________________
 
-# sample CORS
+# sample CORS (very permissive)
 app.add_middleware(
     middleware_class=CORSMiddleware,
     allow_origins=["*"],
@@ -54,7 +56,7 @@ _supervisor: ARISupervisor | None = None
 _sup_task: asyncio.Task | None = None
 
 
-# Startup/Shutdown _______________________________________________________________________________
+# Helper functions _______________________________________________________________________________)
 
 async def _start_supervisor() -> None:
     """

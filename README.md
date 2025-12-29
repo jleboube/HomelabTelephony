@@ -1,18 +1,19 @@
 # HIPAA-Compliant DIY Twilio Alternative: Asterisk + AWS Chime SIP Trunking
 
-This repository contains the complete infrastructure for building a HIPAA-compliant phone system using **Asterisk**, **AWS Chime SDK SIP Media Application**, and **OpenAI's Realtime API**. This is a production-ready alternative to Twilio that gives you full control over your telephony infrastructure while maintaining HIPAA compliance.
+This repository contains the complete infrastructure for building a HIPAA-compliant phone system using **Asterisk** and, **AWS Chime SDK SIP Media Application**.
+
+This is a production-ready alternative to Twilio that gives you full control over your telephony infrastructure while maintaining HIPAA compliance.
 
 ## Why This Matters
 
-**Twilio is expensive and has limitations** for healthcare applications:
-- High per-minute costs ($0.0085-0.013/min + $1/phone number/month)
+**Twilio has limitations** for healthcare applications:
 - Limited control over media routing
 - Complex HIPAA BAA requirements
+- $2,000/mo charge for HIPAA-compliant services
 - Media Streams only available on select plans
 
 **This solution provides:**
 - ✅ **Full HIPAA compliance** - You control all infrastructure
-- ✅ **Significantly lower costs** - AWS Chime SIP trunking is ~$0.0005/min
 - ✅ **Complete control** - Own your PBX, customize everything
 - ✅ **Production-ready** - Battle-tested in real healthcare applications
 - ✅ **Scalable** - Handles concurrent calls with ease
@@ -88,8 +89,8 @@ Docker builds also install from `pyproject.toml` for consistency.
                                                                                      │
                                                                                      ▼
                                                                              ┌─────────────────┐
-                                                                             │  OpenAI         │
-                                                                             │  Realtime API   │
+                                                                             │  AI Voice Agent │
+                                                                             │  Server         │
                                                                              └─────────────────┘
 ```
 
@@ -100,7 +101,7 @@ Docker builds also install from `pyproject.toml` for consistency.
 3. **Bridge Setup**: Shim creates mixing bridge, ExternalMedia channel
 4. **RTP Streaming**: Asterisk ↔ Shim Server (μ-law RTP on UDP)
 5. **WebSocket Bridge**: Shim ↔ Voice Server (WSS to internal ALB)
-6. **AI Processing**: Voice Server ↔ OpenAI Realtime API
+6. **AI Processing**: Voice Server ↔ AI Voice Agent Server
 
 ## Key Components
 
@@ -157,7 +158,7 @@ Manages all active calls:
 - **EC2 Instance** (t3.medium or larger, Amazon Linux 2023)
 - **Elastic IP** assigned to EC2
 - **Domain name** pointing to the Elastic IP
-- **OpenAI API Key** with Realtime API access
+- **AI Voice Agent Server** (external service that handles voice AI processing)
 - **Docker** and **Docker Compose** installed
 
 ### 1. Set up AWS Chime SIP Trunk
@@ -277,7 +278,7 @@ Call your AWS Chime phone number. You should see:
 1. **Asterisk logs**: Inbound SIP INVITE
 2. **Shim logs**: CallSession started, RTP sockets allocated
 3. **Voice Server logs**: WebSocket connection established
-4. **OpenAI**: Realtime API session created
+4. **AI Voice Agent Server**: Session created and processing audio
 
 ## Configuration Reference
 
@@ -297,9 +298,6 @@ RTP_PORT_END=10299                        # End of RTP port range (300 ports = 3
 
 # Voice Server Integration
 ECS_MEDIA_WSS_URL=wss://voice.internal.yourdomain.com/voice/voice  # Internal ALB endpoint
-
-# OpenAI (set in Voice Server, not shim)
-OPENAI_API_KEY=sk-...
 ```
 
 ### Asterisk Configuration Files
@@ -471,35 +469,6 @@ docker exec -it asterisk-server asterisk -rx 'core set verbose 10'
 docker exec -it asterisk-server asterisk -rx 'pjsip set logger on'
 ```
 
-### Cost Analysis
-
-**AWS Chime SIP:**
-- Inbound: $0.00055/minute
-- Outbound: $0.00085/minute
-- Phone number: $0.75/month
-
-**OpenAI Realtime API:**
-- Audio input: $0.06/minute
-- Audio output: $0.24/minute
-
-**Infrastructure (t3.medium):**
-- EC2: ~$30/month
-- Elastic IP: ~$3.5/month
-
-**Total for 1000 minutes/month:**
-- AWS Chime: ~$0.85
-- OpenAI: ~$300
-- Infrastructure: ~$33.50
-- **Total: ~$334/month**
-
-**Compare to Twilio:**
-- Twilio voice: $8.50-13/1000 min
-- Twilio Media Streams: Additional cost
-- Phone number: $1/month
-- **Total: ~$310-313/month (for just the telephony)**
-
-**The win**: Full infrastructure control + HIPAA compliance + similar cost
-
 ## Troubleshooting
 
 ### Call Not Connecting
@@ -554,33 +523,7 @@ top -b -n 1 | grep asterisk
 ## File Structure
 
 ```
-diy-twilio/
-├── README.md                                    # This file
-├── .env.example                                 # Environment template
-├── pyproject.toml                               # Python dependencies
-├── deployment/
-│   ├── asterisk-server/
-│   │   ├── docker-compose.yml                   # Asterisk container orchestration
-│   │   ├── README.md                            # Detailed Asterisk setup guide
-│   │   └── asterisk-config/                     # Asterisk configuration
-│   │       ├── pjsip.conf                       # SIP trunk config
-│   │       ├── extensions.conf                  # Dialplan
-│   │       ├── ari.conf                         # REST API config
-│   │       ├── http.conf                        # HTTP server config
-│   │       ├── asterisk.conf                    # Core settings
-│   │       ├── modules.conf                     # Module loading
-│   │       ├── logger.conf                      # Logging config
-│   │       └── rtp.conf                         # RTP settings
-│   └── shim-server/
-│       └── Dockerfile                           # Shim server container
-└── src/
-    ├── env_config.py                            # Centralized configuration
-    ├── servers/
-    │   └── asterisk_shim_server.py              # FastAPI app entry point
-    └── telephony/
-        ├── asterisk_ari_supervisor.py           # ARI event manager
-        ├── call_session.py                      # Per-call RTP ↔ WSS bridge
-        └── telephony_utils.py                   # RTP helpers
+todo at the very end
 ```
 
 ## Acknowledgments
@@ -589,5 +532,4 @@ Built with:
 - [Asterisk](https://www.asterisk.org/) - Open source PBX
 - [mlan/asterisk:xtra-1.1.12](https://hub.docker.com/layers/mlan/asterisk/xtra-1.1.12)
 - [AWS Chime SDK](https://aws.amazon.com/chime/chime-sdk/) - SIP trunking
-- [OpenAI Realtime API](https://platform.openai.com/docs/guides/realtime) - Voice AI
 - [FastAPI](https://fastapi.tiangolo.com/) - Python web framework
