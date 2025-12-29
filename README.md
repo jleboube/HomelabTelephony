@@ -557,39 +557,6 @@ top -b -n 1 | grep asterisk
 ...
 ```
 
-## Next Steps
-
-### Enhancements
-
-1. **Call Recording** - Store audio to S3 for quality assurance
-2. **Call Analytics** - Track duration, sentiment, topics
-3. **Multi-language** - Detect language and route to specialized prompts
-4. **Voicemail** - Detect voicemail and leave message or hang up
-5. **Call Transfer** - Hand off to human agents
-6. **IVR Menu** - Multi-level interactive voice menus
-7. **Outbound Campaigns** - Bulk calling with AI
-
-### Integration
-
-- **EHR Systems** - Pull patient data during calls
-- **Appointment Systems** - Book/cancel appointments
-- **SMS Fallback** - Send SMS if call fails
-- **CRM Integration** - Log call summaries
-
-## Contributing
-
-This is open-source infrastructure. Contributions welcome!
-
-## License
-
-[Your License Here]
-
-## Support
-
-For setup help or questions:
-- GitHub Issues: [your-repo-url]
-- Email: [your-email]
-
 ## Acknowledgments
 
 Built with:
