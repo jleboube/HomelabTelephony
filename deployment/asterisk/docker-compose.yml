@@ -1,0 +1,25 @@
+services:
+  asterisk:
+    image: mlan/asterisk:xtra-1.1.12
+    container_name: asterisk-server
+    network_mode: host            # host mode is simpler for RTP/SIP
+    restart: unless-stopped
+    environment:
+      - TZ=America/New_York
+    volumes:  # volumes from host to be mounted into the container's filesystem
+      - ./asterisk-config:/srv/etc/asterisk      # config path
+      - asterisk-data:/var/lib/asterisk
+      - asterisk-log:/var/log/asterisk
+      - asterisk-run:/var/run/asterisk
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro       # certs and keys for TLS
+    healthcheck:
+      test: ["CMD-SHELL", "asterisk -rx 'core show uptime' >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  asterisk-data:
+  asterisk-log:
+  asterisk-run:
