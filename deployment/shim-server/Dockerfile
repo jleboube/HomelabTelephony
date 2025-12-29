@@ -1,4 +1,4 @@
-# deployment/asterisk/Dockerfile
+# deployment/shim-server/Dockerfile
 
 FROM python:3.12.3
 

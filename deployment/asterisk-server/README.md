@@ -35,7 +35,7 @@ docker-compose --version
 
 ### Running and stopping Asterisk server
 
-From within `deployment/asterisk/`, run:
+From within `deployment/asterisk-server/`, run:
 ```bash
 docker-compose up -d
 ```
@@ -54,7 +54,7 @@ docker exec -it asterisk-server asterisk -rvvvvv
 
 ### Setting up configuration files
 
-Ensure the files in `deployment/asterisk/asterisk-config/` are configured properly: 
+Ensure the files in `deployment/asterisk-server/asterisk-config/` are configured properly: 
 - <ins>`ari.conf`:</ins> Asterisk REST Interface (ARI) configuration for external API access. To be used by shim server.
   - Configure ARI username/password and allowed origins.
 - <ins>`asterisk.conf`:</ins> Core Asterisk daemon settings and directory paths.
@@ -203,7 +203,7 @@ docker exec -it asterisk-server asterisk -rvvvvv
 
 Build:
 ```bash
-docker build -t asterisk_shim_server -f deployment/asterisk/Dockerfile .
+docker build -t asterisk_shim_server -f deployment/shim-server/Dockerfile .
 ```
 
 Run in the background:

@@ -104,7 +104,7 @@ Docker builds also install from `pyproject.toml` for consistency.
 
 ## Key Components
 
-### 1. Asterisk PBX ([deployment/asterisk/](deployment/asterisk/))
+### 1. Asterisk PBX ([deployment/asterisk-server/](deployment/asterisk-server/))
 
 The core telephony engine running in Docker:
 
@@ -170,7 +170,7 @@ Manages all active calls:
 ### 2. Install Asterisk Server
 
 ```bash
-cd deployment/asterisk
+cd deployment/asterisk-server
 
 # Install Docker & Docker Compose (if needed)
 sudo yum -y install docker
@@ -216,7 +216,7 @@ sudo chmod +x /etc/letsencrypt/renewal-hooks/deploy/reload-asterisk.sh
 
 ### 4. Configure Asterisk
 
-Edit [deployment/asterisk/asterisk-config/pjsip.conf](deployment/asterisk/asterisk-config/pjsip.conf):
+Edit [deployment/asterisk-server/asterisk-config/pjsip.conf](deployment/asterisk-server/asterisk-config/pjsip.conf):
 
 ```ini
 [chime-out]
@@ -237,7 +237,7 @@ allow=ulaw
 ; ... (see full config in file)
 ```
 
-Edit [deployment/asterisk/asterisk-config/extensions.conf](deployment/asterisk/asterisk-config/extensions.conf):
+Edit [deployment/asterisk-server/asterisk-config/extensions.conf](deployment/asterisk-server/asterisk-config/extensions.conf):
 
 ```ini
 [from-pstn]
@@ -261,7 +261,7 @@ cp .env.example .env
 # - RTP_PORT_END=10299
 
 # Build Docker image
-docker build -t asterisk-shim -f deployment/asterisk/Dockerfile .
+docker build -t asterisk-shim -f deployment/shim-server/Dockerfile .
 
 # Run shim server (host networking for RTP)
 docker run -d --env-file .env --network host --name asterisk-shim asterisk-shim
@@ -554,13 +554,40 @@ top -b -n 1 | grep asterisk
 ## File Structure
 
 ```
-...
+diy-twilio/
+├── README.md                                    # This file
+├── .env.example                                 # Environment template
+├── pyproject.toml                               # Python dependencies
+├── deployment/
+│   ├── asterisk-server/
+│   │   ├── docker-compose.yml                   # Asterisk container orchestration
+│   │   ├── README.md                            # Detailed Asterisk setup guide
+│   │   └── asterisk-config/                     # Asterisk configuration
+│   │       ├── pjsip.conf                       # SIP trunk config
+│   │       ├── extensions.conf                  # Dialplan
+│   │       ├── ari.conf                         # REST API config
+│   │       ├── http.conf                        # HTTP server config
+│   │       ├── asterisk.conf                    # Core settings
+│   │       ├── modules.conf                     # Module loading
+│   │       ├── logger.conf                      # Logging config
+│   │       └── rtp.conf                         # RTP settings
+│   └── shim-server/
+│       └── Dockerfile                           # Shim server container
+└── src/
+    ├── env_config.py                            # Centralized configuration
+    ├── servers/
+    │   └── asterisk_shim_server.py              # FastAPI app entry point
+    └── telephony/
+        ├── asterisk_ari_supervisor.py           # ARI event manager
+        ├── call_session.py                      # Per-call RTP ↔ WSS bridge
+        └── telephony_utils.py                   # RTP helpers
 ```
 
 ## Acknowledgments
 
 Built with:
 - [Asterisk](https://www.asterisk.org/) - Open source PBX
+- [mlan/asterisk:xtra-1.1.12](https://hub.docker.com/layers/mlan/asterisk/xtra-1.1.12)
 - [AWS Chime SDK](https://aws.amazon.com/chime/chime-sdk/) - SIP trunking
 - [OpenAI Realtime API](https://platform.openai.com/docs/guides/realtime) - Voice AI
 - [FastAPI](https://fastapi.tiangolo.com/) - Python web framework
