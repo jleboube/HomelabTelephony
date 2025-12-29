@@ -511,7 +511,7 @@ docker exec -it asterisk-server asterisk -rx 'pjsip show endpoints'
 
 **Check ARI connectivity:**
 ```bash
-curl http://127.0.0.1:8088/ari/asterisk/info?api_key=ariuser:password
+curl http://127.0.0.1:8088/ari/asterisk/info?api_key=ariuser:your-password
 ```
 
 **Check shim server status:**

@@ -3,13 +3,13 @@ src/servers/asterisk_shim_server.py
 
 FastAPI server for the Asterisk shim backend. Bridges Asterisk ExternalMedia (RTP μ-law) 
 to a single WebSocket connected to ECS at /voice/voice. The shim forwards audio frames 
-and simple call events between Asterisk and ECS. ECS owns the OpenAI Realtime session and recordings.
+and simple call events between Asterisk and ECS. ECS owns the AI voice agent session and recordings.
 
 Topology:
 Asterisk PSTN channel ↔ ARI mixing bridge ↔ ExternalMedia channel
 ExternalMedia UDP/RTP ↔ shim (this process)
 shim ↔ WSS to ECS /voice/voice (internal ALB)
-ECS ↔ OpenAI Realtime
+ECS ↔ AI voice agent server
 """
 
 import asyncio
