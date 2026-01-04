@@ -18,6 +18,12 @@ This is a production-ready alternative to Twilio that gives you full control ove
 - ✅ **Production-ready** - Battle-tested in real healthcare applications
 - ✅ **Scalable** - Handles concurrent calls with ease
 
+## Architecture
+
+The system routes calls from AWS Chime Voice Connector through an Asterisk PBX server, which bridges RTP audio streams to a FastAPI shim server. The shim server converts the audio to WebSocket events compatible with Twilio's Media Streams API, allowing seamless integration with your voice AI services.
+
+![System Architecture](images/system-architecture.png)
+
 ## Environment and dependencies with `uv`
 
 This project uses [`uv`](https://github.com/astral-sh/uv) to manage Python environments and pinned dependencies.
