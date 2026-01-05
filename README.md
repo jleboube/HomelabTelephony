@@ -1,6 +1,6 @@
 # HIPAA-Compliant DIY Twilio Alternative: Asterisk + AWS Chime SIP Trunking
 
-This repository contains the complete infrastructure for building a HIPAA-compliant phone system using **Asterisk** and, **AWS Chime SDK SIP Media Application**.
+This repository contains the complete infrastructure for building a HIPAA-compliant phone system using **Asterisk** and **AWS Chime SDK SIP Media Application**.
 
 This is a production-ready alternative to Twilio that gives you full control over your telephony infrastructure while maintaining HIPAA compliance.
 
@@ -13,16 +13,74 @@ This is a production-ready alternative to Twilio that gives you full control ove
 - Media Streams only available on select plans
 
 **This solution provides:**
-- ✅ **Full HIPAA compliance** - You control all infrastructure
-- ✅ **Complete control** - Own your PBX, customize everything
-- ✅ **Production-ready** - Battle-tested in real healthcare applications
-- ✅ **Scalable** - Handles concurrent calls with ease
+- Full HIPAA compliance - You control all infrastructure
+- Complete control - Own your PBX, customize everything
+- Production-ready - Battle-tested in real healthcare applications
+- Scalable - Handles concurrent calls with ease
+
+## What This Is
+
+A complete and secure telephony system built to handle both inbound and outbound calls:
+
+1. Receives calls via AWS Chime Voice Connector (you get a real phone number)
+2. Terminates SIP/TLS on Asterisk running in Docker
+3. Bridges the audio via RTP to a WebSocket connection
+4. Streams base64 μ-law audio to your AI voice server
+5. Twilio-like API (the WebSocket interface is modeled after Twilio's Media Streams API)
+
+You bring your own AI. This just handles the phone infrastructure.
+
+## Who This Is For
+
+**Use case examples:**
+- Building voice AI in healthcare and need HIPAA compliance without Twilio's BAA costs
+- Customizing call handling in ways Twilio doesn't allow
+- Wanting full control over your telephony stack
+- Learning how telephony infrastructure works and building a VoIP stack from scratch
+
+**Consider alternatives if:**
+- You just need basic voice for a side project (Twilio is easier)
+- You don't want to manage infrastructure
+- You don't have any special compliance needs
+
+Infrastructure requires time and maintenance. That's the trade-off.
 
 ## Architecture
 
 The system routes calls from AWS Chime Voice Connector through an Asterisk PBX server, which bridges RTP audio streams to a FastAPI shim server. The shim server converts the audio to WebSocket events compatible with Twilio's Media Streams API, allowing seamless integration with your voice AI services.
 
 ![System Architecture](images/system-architecture.png)
+
+### Port Reference
+
+| Service | Port | Protocol | Description |
+|---------|------|----------|-------------|
+| Asterisk SIP | 5061 | TCP/TLS | SIP signaling with AWS Chime |
+| Asterisk ARI | 8088 | HTTP | Asterisk REST Interface (localhost only) |
+| Shim server | 8080 | HTTP | FastAPI server, health endpoints |
+| RTP media | 10000-10299 | UDP | Audio streams to/from Asterisk |
+
+## Call Flow
+
+Here's what happens when someone calls your number:
+
+1. Caller dials your AWS Chime phone number
+2. Chime sends SIP INVITE to your Asterisk server (TLS:5061)
+3. Asterisk matches the call in `extensions.conf`
+   - `Answer()`
+   - `Stasis(voice-agent)`
+4. ARI sends `StasisStart` event to shim server via WebSocket
+5. Shim server:
+   - Opens WebSocket to your voice server
+   - Creates ARI mixing bridge
+   - Adds PSTN channel to bridge
+   - Allocates UDP port for RTP (10000-10299); each live call gets its own port
+   - Creates `ExternalMedia` channel pointing to that port
+   - Adds `ExternalMedia` channel to bridge
+6. Audio flows: PSTN ↔ Bridge ↔ `ExternalMedia` ↔ Shim (RTP) ↔ Voice Server (WSS)
+7. Caller hangs up (or AI ends call via a tool call)
+8. ARI sends `ChannelHangupRequest` / `ChannelDestroyed`
+9. Shim cleans up: closes WebSocket, deletes bridge, releases port
 
 ## Environment and dependencies with `uv`
 
@@ -80,25 +138,6 @@ uv lock --upgrade --no-cache
 Docker builds also install from `pyproject.toml` for consistency.
 
 ## Architecture Overview
-
-```
-┌──────────────┐       ┌─────────────────┐       ┌─────────────────┐       ┌──────────────┐
-│   PSTN       │◄─────►│  AWS Chime SIP  │◄─────►│   Asterisk PBX  │◄─────►│  Shim Server │
-│  (Caller)    │  SIP  │  Media App      │  SIP  │  (Dockerized)   │  RTP  │  (FastAPI)   │
-└──────────────┘       └─────────────────┘       └─────────────────┘       └──────────────┘
-                                                                                     │
-                                                                                     ▼
-                                                                             ┌─────────────────┐
-                                                                             │  Voice Server   │
-                                                                             │  (ECS/ALB)      │
-                                                                             └─────────────────┘
-                                                                                     │
-                                                                                     ▼
-                                                                             ┌─────────────────┐
-                                                                             │  AI Voice Agent │
-                                                                             │  Server         │
-                                                                             └─────────────────┘
-```
 
 ### Signal Flow
 
@@ -174,7 +213,28 @@ Manages all active calls:
 3. Configure outbound calling hostnames (your Asterisk server domain)
 4. Note your Chime outbound hostname (e.g., `+1XXXXXXXXXX.voiceconnector.chime.aws`)
 
-### 2. Install Asterisk Server
+### 2. Configure DNS
+
+Before setting up TLS certificates, you need to configure DNS so that AWS Chime can resolve your Asterisk server's hostname. Create an `A` record pointing your SIP subdomain to your EC2 instance's Elastic IP:
+
+| Record Type | Name | Value | TTL |
+|-------------|------|-------|-----|
+| A | `sip.yourdomain.com` | Your Elastic IP (e.g., `54.123.45.67`) | 300 (or default) |
+
+This DNS record must be in place before:
+1. Requesting Let's Encrypt certificates (Certbot validates domain ownership)
+2. Configuring AWS Chime Voice Connector termination (Chime needs to resolve the hostname)
+3. Setting `external_signaling_address` in `pjsip.conf` (must match the DNS name)
+
+After creating the record, wait for DNS propagation (usually a few minutes, but can take up to 48 hours depending on TTL). You can verify with:
+
+```bash
+dig sip.yourdomain.com
+# or
+nslookup sip.yourdomain.com
+```
+
+### 3. Install Asterisk Server
 
 ```bash
 cd deployment/asterisk-server
@@ -195,7 +255,7 @@ docker logs -f asterisk-server
 docker exec -it asterisk-server asterisk -rvvvvv
 ```
 
-### 3. Configure TLS Certificates
+### 4. Configure TLS Certificates
 
 AWS Chime requires TLS for SIP. Use Let's Encrypt:
 
@@ -221,7 +281,7 @@ EOF
 sudo chmod +x /etc/letsencrypt/renewal-hooks/deploy/reload-asterisk.sh
 ```
 
-### 4. Configure Asterisk
+### 5. Configure Asterisk
 
 Edit [deployment/asterisk-server/asterisk-config/pjsip.conf](deployment/asterisk-server/asterisk-config/pjsip.conf):
 
@@ -253,7 +313,7 @@ exten => s,1,Answer()
  same => n,Hangup()
 ```
 
-### 5. Deploy Shim Server
+### 6. Deploy Shim Server
 
 ```bash
 # Set environment variables
@@ -277,7 +337,7 @@ docker run -d --env-file .env --network host --name asterisk-shim asterisk-shim
 docker logs -f asterisk-shim
 ```
 
-### 6. Test the System
+### 7. Test the System
 
 Call your AWS Chime phone number. You should see:
 
@@ -326,6 +386,76 @@ ECS_MEDIA_WSS_URL=wss://voice.internal.yourdomain.com/voice/voice  # Internal AL
 **http.conf** - HTTP server settings:
 - Bind address 0.0.0.0:8088
 - Enable HTTP for ARI
+
+## Real-time Audio Format
+
+The WebSocket API is modeled after Twilio's Media Streams. If you've integrated with Twilio before, this will look familiar: same event structure, same audio format.
+
+### Start event (shim → voice server)
+
+```json
+{
+    "event": "start",
+    "start": {
+        "streamSid": "unique-stream-id",
+        "callSid": "asterisk-channel-id",
+        "customParameters": {
+            "source": "asterisk-shim",
+            "format": "ulaw"
+        }
+    }
+}
+```
+
+### Media event (bidirectional)
+
+```json
+{
+    "event": "media",
+    "streamSid": "unique-stream-id",
+    "media": {
+        "payload": "base64-encoded-ulaw-audio",
+        "timestamp": 1234
+    }
+}
+```
+
+**Audio specs:**
+- **Format:** μ-law (PCMU)
+- **Sample rate:** 8000 Hz
+- **Frame size:** 160 bytes (20ms)
+- **Encoding:** Base64
+
+### Clear event (voice server → shim)
+
+```json
+{
+    "event": "clear"
+}
+```
+
+Clears the audio buffer immediately. Used for barge-in / interruption handling.
+
+### Mark event (bidirectional)
+
+```json
+{
+    "event": "mark",
+    "streamSid": "unique-stream-id",
+    "mark": {"name": "responsePart"}
+}
+```
+
+Used for tracking audio playback position. The shim ACKs marks when the corresponding audio has actually been transmitted.
+
+### Stop event (either direction)
+
+```json
+{
+    "event": "stop",
+    "streamSid": "unique-stream-id"
+}
+```
 
 ## Architecture Deep Dive
 
@@ -427,10 +557,16 @@ This allows future enhancements like:
 - WSS (WebSocket Secure) to voice server
 - Let's Encrypt auto-renewal
 
-**Firewall Rules:**
-- Allow TCP 5060/5061 (SIP) from AWS Chime IPs only
-- Allow UDP 10000-10299 (RTP) from AWS Chime IPs only
-- Block all other inbound traffic
+**Firewall Rules (Security Groups):**
+
+| Port | Protocol | Source | Description |
+|------|----------|--------|-------------|
+| 22 | TCP | Your IP | SSH |
+| 80 | TCP | 0.0.0.0/0 | Let's Encrypt ACME challenge |
+| 5061 | TCP | AWS Chime IPs | SIP/TLS |
+| 10000-10299 | UDP | AWS Chime IPs | RTP media |
+
+The repo includes [a Lambda function](aws_lambda/update_telephony_vm_sg.py) that automatically updates your security group when AWS publishes new IP ranges for `AMAZON`, `EC2`, and `CHIME_VOICECONNECTOR` services.
 
 **Credentials:**
 - ARI username/password in environment variables
@@ -532,10 +668,27 @@ top -b -n 1 | grep asterisk
 todo at the very end
 ```
 
-## Acknowledgments
+## Resources
 
-Built with:
-- [Asterisk](https://www.asterisk.org/) - Open source PBX
-- [mlan/asterisk:xtra-1.1.12](https://hub.docker.com/layers/mlan/asterisk/xtra-1.1.12)
-- [AWS Chime SDK](https://aws.amazon.com/chime/chime-sdk/) - SIP trunking
-- [FastAPI](https://fastapi.tiangolo.com/) - Python web framework
+### Asterisk
+- [Asterisk official site](https://www.asterisk.org/)
+- [Asterisk GitHub repo](https://github.com/asterisk/asterisk)
+
+### AWS
+- [AWS Chime SDK documentation](https://docs.aws.amazon.com/chime-sdk)
+- [AWS Chime Voice Connectors](https://docs.aws.amazon.com/chime-sdk/latest/ag/voice-connectors.html)
+
+### Docker Hub
+- [mlan/asterisk Docker image](https://hub.docker.com/r/mlan/asterisk/tags)
+
+### Frameworks
+- [FastAPI GitHub repo](https://github.com/fastapi/fastapi)
+
+### Background reading
+- [Private Branch Exchange (PBX)](https://en.wikipedia.org/wiki/Business_telephone_system#Private_branch_exchange)
+- [Public Switched Telephone Network (PSTN)](https://en.wikipedia.org/wiki/Public_switched_telephone_network)
+- [Real-time Transport Protocol (RTP)](https://en.wikipedia.org/wiki/Real-time_Transport_Protocol)
+- [Session Initiation Protocol (SIP)](https://en.wikipedia.org/wiki/Session_Initiation_Protocol)
+- [SIP trunking](https://en.wikipedia.org/wiki/SIP_trunking)
+- [Voice over Internet Protocol (VoIP)](https://en.wikipedia.org/wiki/Voice_over_IP)
+- [μ-law Algorithm](https://en.wikipedia.org/wiki/Mu-law_algorithm)
