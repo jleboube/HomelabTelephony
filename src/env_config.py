@@ -33,6 +33,16 @@ class EnvConfig:
     AI_VOICE_API_HOSTNAME: str = os.getenv("AI_VOICE_API_HOSTNAME", "api.example.com")
 
 
+    # OpenAI _______________________________________________________________________________________
+
+    OPENAI_API_KEY: str | None = os.getenv("OPENAI_API_KEY")
+    OPENAI_REALTIME_API_URL: str = os.getenv(
+        "OPENAI_REALTIME_API_URL",
+        "wss://api.openai.com/v1/realtime?model=gpt-4o-realtime-preview"
+    )
+    VOICE_AGENT_SERVER_PORT: int = int(os.getenv("VOICE_AGENT_SERVER_PORT", "8000"))
+
+
     # Voice stream ________________________________________________________________________________
 
     VOICE_STREAM_TTL: int = int(os.getenv("VOICE_STREAM_TTL", "300"))  # token expiry (default 5 minutes)
@@ -75,7 +85,8 @@ class EnvConfig:
         """
         Validate required configuration.
         """
-        pass
+        if cls.OPENAI_API_KEY is None:
+            raise ValueError("OPENAI_API_KEY environment variable is required")
 
     @classmethod
     def as_dict(cls) -> dict[str, str | None]:
