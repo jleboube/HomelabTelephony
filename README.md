@@ -1,5 +1,7 @@
 # HIPAA-eligible DIY Twilio alternative
 
+For more context, see the blog release post: https://vectorly.app/blog/open-telephony-stack
+
 This repository contains the complete infrastructure for building a HIPAA-eligible phone system using **Asterisk** and **AWS Chime SDK SIP Media Application**.
 
 This is a production-ready alternative to Twilio that gives you full control over your telephony infrastructure while maintaining HIPAA eligibility. Includes a sample voice agent server for integrating with AI voice services (e.g., OpenAI Realtime API).
