@@ -1,10 +1,10 @@
-# HIPAA-Compliant DIY Twilio Alternative: Asterisk + AWS Chime SIP Trunking
+# HIPAA-eligible DIY Twilio alternative
 
-This repository contains the complete infrastructure for building a HIPAA-compliant phone system using **Asterisk** and **AWS Chime SDK SIP Media Application**.
+This repository contains the complete infrastructure for building a HIPAA-eligible phone system using **Asterisk** and **AWS Chime SDK SIP Media Application**.
 
-This is a production-ready alternative to Twilio that gives you full control over your telephony infrastructure while maintaining HIPAA compliance.
+This is a production-ready alternative to Twilio that gives you full control over your telephony infrastructure while maintaining HIPAA eligibility. Includes a sample voice agent server for integrating with AI voice services (e.g., OpenAI Realtime API).
 
-## Why This Matters
+## Why this matters
 
 **Twilio has limitations** for healthcare applications:
 - Limited control over media routing
@@ -18,7 +18,7 @@ This is a production-ready alternative to Twilio that gives you full control ove
 - Production-ready - Battle-tested in real healthcare applications
 - Scalable - Handles concurrent calls with ease
 
-## What This Is
+## What this is
 
 A complete and secure telephony system built to handle both inbound and outbound calls:
 
@@ -30,7 +30,7 @@ A complete and secure telephony system built to handle both inbound and outbound
 
 You bring your own AI. This just handles the phone infrastructure.
 
-## Who This Is For
+## Who this is for
 
 **Use case examples:**
 - Building voice AI in healthcare and need HIPAA compliance without Twilio's BAA costs
@@ -51,7 +51,7 @@ The system routes calls from AWS Chime Voice Connector through an Asterisk PBX s
 
 ![System Architecture](images/system-architecture.png)
 
-### Port Reference
+### Port reference
 
 | Service | Port | Protocol | Description |
 |---------|------|----------|-------------|
@@ -60,7 +60,7 @@ The system routes calls from AWS Chime Voice Connector through an Asterisk PBX s
 | Shim server | 8080 | HTTP | FastAPI server, health endpoints |
 | RTP media | 10000-10299 | UDP | Audio streams to/from Asterisk |
 
-## Call Flow
+## Call flow
 
 Here's what happens when someone calls your number:
 
@@ -137,9 +137,9 @@ uv lock --upgrade --no-cache
 
 Docker builds also install from `pyproject.toml` for consistency.
 
-## Architecture Overview
+## Architecture overview
 
-### Signal Flow
+### Signal flow
 
 1. **Inbound Call**: PSTN → AWS Chime SIP → Asterisk (via SIP/TLS)
 2. **ARI Events**: Asterisk notifies Shim Server via ARI WebSocket
@@ -148,7 +148,7 @@ Docker builds also install from `pyproject.toml` for consistency.
 5. **WebSocket Bridge**: Shim ↔ Voice Server (WSS to internal ALB)
 6. **AI Processing**: Voice Server ↔ AI Voice Agent Server
 
-## Key Components
+## Key components
 
 ### 1. Asterisk PBX ([deployment/asterisk-server/](deployment/asterisk-server/))
 
@@ -195,7 +195,18 @@ Manages all active calls:
 - **Cleanup orchestration** - Graceful shutdown on hangup
 - **Health monitoring** - Tracks active sessions
 
-## Quick Start
+### 5. Voice Agent Server ([src/servers/voice_agent_server.py](src/servers/voice_agent_server.py))
+
+An example FastAPI application that bridges the shim server to OpenAI Realtime API:
+
+- **WebSocket endpoint** - Receives Twilio-compatible media streams from shim server
+- **OpenAI Realtime API integration** - Connects to OpenAI for voice-to-voice AI conversations
+- **Call state management** - Tracks call metadata, transcripts, and session state
+- **Tool call handling** - Supports agent tools (e.g., `end_call`) for call control
+- **Interruption handling** - Detects caller speech and truncates assistant audio
+- **Transcript logging** - Captures conversation transcripts for both user and assistant
+
+## Quick start
 
 ### Prerequisites
 
@@ -206,7 +217,7 @@ Manages all active calls:
 - **AI Voice Agent Server** (external service that handles voice AI processing)
 - **Docker** and **Docker Compose** installed
 
-### 1. Set up AWS Chime SIP Trunk
+### 1. Set up AWS Chime SIP trunk
 
 1. Create a **SIP Media Application** in AWS Chime console
 2. Provision a **phone number** and associate it with the SIP Media Application
@@ -234,7 +245,7 @@ dig sip.yourdomain.com
 nslookup sip.yourdomain.com
 ```
 
-### 3. Install Asterisk Server
+### 3. Install Asterisk server
 
 ```bash
 cd deployment/asterisk-server
@@ -255,7 +266,7 @@ docker logs -f asterisk-server
 docker exec -it asterisk-server asterisk -rvvvvv
 ```
 
-### 4. Configure TLS Certificates
+### 4. Configure TLS certificates
 
 AWS Chime requires TLS for SIP. Use Let's Encrypt:
 
@@ -313,7 +324,7 @@ exten => s,1,Answer()
  same => n,Hangup()
 ```
 
-### 6. Deploy Shim Server
+### 6. Deploy shim server
 
 ```bash
 # Set environment variables
@@ -337,7 +348,7 @@ docker run -d --env-file .env --network host --name asterisk-shim asterisk-shim
 docker logs -f asterisk-shim
 ```
 
-### 7. Test the System
+### 7. Test the system
 
 Call your AWS Chime phone number. You should see:
 
@@ -346,9 +357,9 @@ Call your AWS Chime phone number. You should see:
 3. **Voice Server logs**: WebSocket connection established
 4. **AI Voice Agent Server**: Session created and processing audio
 
-## Configuration Reference
+## Configuration reference
 
-### Environment Variables
+### Environment variables
 
 ```bash
 # Asterisk ARI Configuration
@@ -366,7 +377,7 @@ RTP_PORT_END=10299                        # End of RTP port range (300 ports = 3
 ECS_MEDIA_WSS_URL=wss://voice.internal.yourdomain.com/voice/voice  # Internal ALB endpoint
 ```
 
-### Asterisk Configuration Files
+### Asterisk configuration files
 
 **pjsip.conf** - SIP trunking to AWS Chime:
 - Transport TLS on port 5061
@@ -387,7 +398,7 @@ ECS_MEDIA_WSS_URL=wss://voice.internal.yourdomain.com/voice/voice  # Internal AL
 - Bind address 0.0.0.0:8088
 - Enable HTTP for ARI
 
-## Real-time Audio Format
+## Real-time audio format
 
 The WebSocket API is modeled after Twilio's Media Streams. If you've integrated with Twilio before, this will look familiar: same event structure, same audio format.
 
@@ -457,9 +468,9 @@ Used for tracking audio playback position. The shim ACKs marks when the correspo
 }
 ```
 
-## Architecture Deep Dive
+## Architecture deep dive
 
-### Why This Topology?
+### Why this topology?
 
 **Asterisk** is mature, stable, and handles SIP/RTP at scale. But it doesn't natively support AI voice interactions. By using **ARI (Asterisk REST Interface)** and **ExternalMedia channels**, we can:
 
@@ -468,7 +479,7 @@ Used for tracking audio playback position. The shim ACKs marks when the correspo
 3. Maintain frame-perfect 20ms audio cadence
 4. Handle interruptions gracefully
 
-### RTP → WebSocket Bridge
+### RTP → WebSocket bridge
 
 The shim server maintains two concurrent audio loops per call:
 
@@ -508,7 +519,7 @@ async def rtp_pacer():
 
 This ensures **perfect timing** - Asterisk expects audio every 20ms, regardless of network jitter from the WebSocket connection.
 
-### ExternalMedia Channels
+### ExternalMedia channels
 
 Asterisk's `ExternalMedia` channel type creates a **client-mode RTP connection**:
 
@@ -518,7 +529,7 @@ Asterisk's `ExternalMedia` channel type creates a **client-mode RTP connection**
 4. Asterisk exposes `UNICASTRTP_LOCAL_ADDRESS` and `UNICASTRTP_LOCAL_PORT` variables
 5. Shim queries these variables to discover where to send return audio
 
-### Mixing Bridge
+### Mixing bridge
 
 Each call uses an ARI mixing bridge:
 
@@ -536,7 +547,7 @@ This allows future enhancements like:
 - Call recording
 - Call transfer
 
-## Production Considerations
+## Production considerations
 
 ### Scaling
 
@@ -613,7 +624,7 @@ docker exec -it asterisk-server asterisk -rx 'pjsip set logger on'
 
 ## Troubleshooting
 
-### Call Not Connecting
+### Call not connecting
 
 **Check Asterisk SIP registration:**
 ```bash
@@ -630,7 +641,7 @@ curl http://127.0.0.1:8088/ari/asterisk/info?api_key=ariuser:your-password
 curl http://localhost:8080/health
 ```
 
-### No Audio
+### No audio
 
 **Check RTP ports are open:**
 ```bash
@@ -648,7 +659,7 @@ docker exec -it asterisk-server asterisk -rx 'core show channels'
 docker exec -it asterisk-server asterisk -rx 'rtp set debug on'
 ```
 
-### High Latency
+### High latency
 
 **Check network to AWS Chime:**
 ```bash
@@ -662,10 +673,49 @@ top -b -n 1 | grep asterisk
 
 **Reduce concurrent calls** if CPU > 80%
 
-## File Structure
+## File structure
 
 ```
-todo at the very end
+.
+├── LICENSE
+├── README.md
+├── aws_lambda
+│   └── update_telephony_vm_sg.py
+├── deployment
+│   ├── asterisk-server
+│   │   ├── README.md
+│   │   ├── asterisk-config
+│   │   │   ├── ari.conf
+│   │   │   ├── asterisk.conf
+│   │   │   ├── extensions.conf
+│   │   │   ├── http.conf
+│   │   │   ├── logger.conf
+│   │   │   ├── modules.conf
+│   │   │   ├── pjsip.conf
+│   │   │   └── rtp.conf
+│   │   └── docker-compose.yml
+│   ├── shim-server
+│   │   └── Dockerfile
+│   └── voice-agent-server
+│       └── Dockerfile
+├── images
+│   └── system-architecture.png
+├── pyproject.toml
+├── src
+│   ├── __init__.py
+│   ├── ari
+│   │   ├── __init__.py
+│   │   ├── asterisk_ari_supervisor.py
+│   │   └── call_session.py
+│   ├── env_config.py
+│   ├── servers
+│   │   ├── __init__.py
+│   │   ├── asterisk_shim_server.py
+│   │   └── voice_agent_server.py
+│   └── utils
+│       ├── logger.py
+│       └── telephony_utils.py
+└── uv.lock
 ```
 
 ## Resources
