@@ -5,9 +5,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "diy-twilio"
+name = "open-telephony-stack"
 version = "1.0.0"
-description = "DIY Twilio"
+description = "Open Telephony Stack"
 readme = "README.md"
 requires-python = ">=3.12.3,<3.13"  # pinning to 3.12.x
 license = { text = "MIT" }
