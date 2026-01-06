@@ -13,7 +13,7 @@ This is a production-ready alternative to Twilio that gives you full control ove
 - Media Streams only available on select plans
 
 **This solution provides:**
-- Full HIPAA compliance - You control all infrastructure
+- HIPAA eligible solution - You control all infrastructure
 - Complete control - Own your PBX, customize everything
 - Production-ready - Battle-tested in real healthcare applications
 - Scalable - Handles concurrent calls with ease
