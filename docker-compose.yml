@@ -1,0 +1,162 @@
+# docker-compose.yml
+#
+# OpenClaw Telephony Stack
+# Full production stack for voice telephony with OpenClaw integration.
+#
+# Services:
+# - asterisk: PBX with host networking for SIP/RTP
+# - shim-server: ARI to WebSocket bridge
+# - voice-agent: OpenClaw voice integration with STT/TTS
+# - admin-api: REST API for management
+# - admin-ui: React web interface (optional)
+#
+# Usage:
+# 1. Copy .env.example to .env and fill in values
+# 2. Ensure TLS certificates are in /etc/letsencrypt
+# 3. Run: docker compose up -d
+#
+# Note: asterisk uses host networking for proper SIP/RTP handling
+
+services:
+  # Asterisk PBX - handles SIP/RTP with AWS Chime
+  asterisk:
+    image: mlan/asterisk:xtra-1.1.12
+    container_name: asterisk-server
+    network_mode: host  # Required for proper SIP/RTP handling
+    restart: unless-stopped
+    environment:
+      - TZ=${TZ:-America/New_York}
+    volumes:
+      - ./deployment/asterisk-server/asterisk-config:/srv/etc/asterisk:ro
+      - asterisk-data:/var/lib/asterisk
+      - asterisk-log:/var/log/asterisk
+      - asterisk-run:/var/run/asterisk
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    healthcheck:
+      test: ["CMD-SHELL", "asterisk -rx 'core show uptime' >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # Shim Server - bridges ARI to WebSocket
+  shim-server:
+    build:
+      context: .
+      dockerfile: deployment/shim-server/Dockerfile
+    container_name: shim-server
+    network_mode: host  # Needs localhost access to Asterisk ARI
+    restart: unless-stopped
+    environment:
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - ARI_BASE=http://127.0.0.1:8088/ari
+      - ARI_USER=${ARI_USER:-ariuser}
+      - ARI_PASS=${ARI_PASS}
+      - ARI_APP=voice-agent
+      - EXTERNAL_MEDIA_HOST=127.0.0.1
+      - ECS_MEDIA_WSS_URL=ws://127.0.0.1:8000/call
+      - RTP_PORT_START=10000
+      - RTP_PORT_END=10299
+    depends_on:
+      asterisk:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  # Voice Agent - OpenClaw integration with STT/TTS
+  voice-agent:
+    build:
+      context: .
+      dockerfile: deployment/voice-agent-server/Dockerfile.openclaw
+    container_name: voice-agent
+    network_mode: host  # Simplifies inter-service communication
+    restart: unless-stopped
+    environment:
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      # OpenAI (for STT/TTS)
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - TTS_MODEL=${TTS_MODEL:-tts-1}
+      - TTS_VOICE=${TTS_VOICE:-alloy}
+      - STT_MODEL=${STT_MODEL:-whisper-1}
+      # OpenClaw Primary Bot
+      - OPENCLAW_PRIMARY_URL=${OPENCLAW_PRIMARY_URL}
+      - OPENCLAW_PRIMARY_TOKEN=${OPENCLAW_PRIMARY_TOKEN}
+      - OPENCLAW_PRIMARY_MODEL=${OPENCLAW_PRIMARY_MODEL:-gpt-4}
+      # OpenClaw Joeboto Bot
+      - OPENCLAW_JOEBOTO_URL=${OPENCLAW_JOEBOTO_URL}
+      - OPENCLAW_JOEBOTO_TOKEN=${OPENCLAW_JOEBOTO_TOKEN}
+      - OPENCLAW_JOEBOTO_MODEL=${OPENCLAW_JOEBOTO_MODEL:-gpt-4}
+      # Default settings
+      - DEFAULT_BOT=${DEFAULT_BOT:-primary}
+      - DEFAULT_GREETING=${DEFAULT_GREETING:-Hello! How can I help you today?}
+      # Server settings
+      - VOICE_AGENT_HOST=0.0.0.0
+      - VOICE_AGENT_PORT=8000
+      # Call settings
+      - CALL_IDLE_TIMEOUT=${CALL_IDLE_TIMEOUT:-60}
+      - CALL_MAX_DURATION=${CALL_MAX_DURATION:-3600}
+      # STT settings
+      - STT_BUFFER_DURATION_MS=${STT_BUFFER_DURATION_MS:-3000}
+      - STT_SILENCE_DURATION_MS=${STT_SILENCE_DURATION_MS:-700}
+    depends_on:
+      - shim-server
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  # Admin API - REST API for management
+  admin-api:
+    build:
+      context: .
+      dockerfile: deployment/admin-api-server/Dockerfile
+    container_name: admin-api
+    network_mode: host  # Needs access to other services on localhost
+    restart: unless-stopped
+    environment:
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - ADMIN_API_HOST=0.0.0.0
+      - ADMIN_API_PORT=4000
+      - VOICE_AGENT_PORT=8000
+      # Pass through config for display
+      - CHIME_PHONE_NUMBER=${CHIME_PHONE_NUMBER}
+      - SIP_DOMAIN=${SIP_DOMAIN}
+      - DEFAULT_BOT=${DEFAULT_BOT:-primary}
+      - TTS_VOICE=${TTS_VOICE:-alloy}
+      # OpenClaw tokens (for validation display)
+      - OPENCLAW_PRIMARY_TOKEN=${OPENCLAW_PRIMARY_TOKEN}
+      - OPENCLAW_JOEBOTO_TOKEN=${OPENCLAW_JOEBOTO_TOKEN}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+    depends_on:
+      - voice-agent
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:4000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  # Admin UI - React web interface (optional, can run on local server instead)
+  admin-ui:
+    build:
+      context: ./admin-ui
+      dockerfile: Dockerfile
+    container_name: admin-ui
+    network_mode: host  # Needs access to admin-api on localhost
+    restart: unless-stopped
+    depends_on:
+      - admin-api
+    profiles:
+      - ui  # Only start with: docker compose --profile ui up
+
+volumes:
+  asterisk-data:
+  asterisk-log:
+  asterisk-run:
