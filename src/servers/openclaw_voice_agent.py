@@ -431,13 +431,19 @@ class AudioBufferManager:
     def _is_silent(self, audio_data: bytes, threshold: int = 20) -> bool:
         """Check if audio chunk is silent based on amplitude.
 
+        In μ-law encoding:
+        - Lower 7 bits represent amplitude (0x7F mask)
+        - Amplitude 127 (0x7F) = silence, amplitude 0 = maximum volume
+        - Bit 7 is the sign bit (doesn't affect amplitude)
+
+        So deviation from silence = 127 - (byte & 0x7F)
+
         Higher threshold = more tolerant of background noise (less false silence detection).
         """
         if not audio_data:
             return True
-        # ulaw center value is 0xFF (255) for silence
-        # Also check 0x7F which is positive zero in ulaw
-        deviations = [min(abs(b - 255), abs(b - 127)) for b in audio_data]
+        # In μ-law, strip sign bit and measure distance from silence (127)
+        deviations = [127 - (b & 0x7F) for b in audio_data]
         avg_deviation = sum(deviations) / len(deviations)
         return avg_deviation < threshold
 
@@ -791,9 +797,16 @@ async def handle_call(ws: WebSocket):
                     session._media_frame_count = 0
                 session._media_frame_count += 1
                 if session._media_frame_count % 50 == 0:
+                    # Calculate current audio level for debugging
+                    if audio_data:
+                        deviations = [127 - (b & 0x7F) for b in audio_data]
+                        avg_level = sum(deviations) / len(deviations)
+                    else:
+                        avg_level = 0
                     logger.info(
                         f"[{session.call_id}] Audio stats: frames={session._media_frame_count}, "
                         f"buffer={len(audio_buffer.buffer)} bytes, "
+                        f"audio_level={avg_level:.1f}, "
                         f"silence_start={audio_buffer.silence_start is not None}, "
                         f"should_process={audio_buffer.should_process()}"
                     )
