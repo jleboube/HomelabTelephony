@@ -132,7 +132,7 @@ class CallSession:
                 # attempt to create a socket and bind it to the given port
                 sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
                 sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20)
-                sock.bind(address=("0.0.0.0", port))  # connect on local
+                sock.bind(("0.0.0.0", port))  # bind to local port
                 sock.setblocking(True)
                 self.rtp_recv_sock = sock
                 logger.info("[call %s] allocated RTP recv socket on port %d", self.pstn_channel_id, port)
