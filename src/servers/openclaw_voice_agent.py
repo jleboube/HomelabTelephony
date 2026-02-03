@@ -433,7 +433,8 @@ class AudioBufferManager:
         if not audio_data:
             return True
         # ulaw center value is 0xFF (255) for silence
-        deviations = [abs(b - 255) for b in audio_data]
+        # Also check 0x7F which is positive zero in ulaw
+        deviations = [min(abs(b - 255), abs(b - 127)) for b in audio_data]
         avg_deviation = sum(deviations) / len(deviations)
         return avg_deviation < threshold
 
@@ -781,6 +782,18 @@ async def handle_call(ws: WebSocket):
                 # Add to buffer
                 audio_buffer.add_audio(audio_data)
                 session.last_activity_time = time.time()
+
+                # Debug logging every 50 frames (~1 second)
+                if not hasattr(session, '_media_frame_count'):
+                    session._media_frame_count = 0
+                session._media_frame_count += 1
+                if session._media_frame_count % 50 == 0:
+                    logger.info(
+                        f"[{session.call_id}] Audio stats: frames={session._media_frame_count}, "
+                        f"buffer={len(audio_buffer.buffer)} bytes, "
+                        f"silence_start={audio_buffer.silence_start is not None}, "
+                        f"should_process={audio_buffer.should_process()}"
+                    )
 
                 # Check if we should process (silence detected after speech)
                 if audio_buffer.should_process() and not session.is_processing:
