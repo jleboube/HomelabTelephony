@@ -428,8 +428,11 @@ class AudioBufferManager:
         if len(self.buffer) > max_bytes:
             self.buffer = self.buffer[-max_bytes:]
 
-    def _is_silent(self, audio_data: bytes, threshold: int = 10) -> bool:
-        """Check if audio chunk is silent based on amplitude."""
+    def _is_silent(self, audio_data: bytes, threshold: int = 20) -> bool:
+        """Check if audio chunk is silent based on amplitude.
+
+        Higher threshold = more tolerant of background noise (less false silence detection).
+        """
         if not audio_data:
             return True
         # ulaw center value is 0xFF (255) for silence

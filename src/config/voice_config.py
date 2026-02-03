@@ -132,7 +132,7 @@ class VoiceConfig:
         default_factory=lambda: int(os.getenv("STT_BUFFER_DURATION_MS", "3000"))
     )
     stt_silence_duration_ms: int = field(
-        default_factory=lambda: int(os.getenv("STT_SILENCE_DURATION_MS", "700"))
+        default_factory=lambda: int(os.getenv("STT_SILENCE_DURATION_MS", "1200"))
     )
 
     def get_bot_config(self, bot_name: str) -> OpenClawBotConfig:
